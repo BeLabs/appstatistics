@@ -50,7 +50,7 @@ abstract class CoreCommand : CliktCommand() {
     val file = directory.resolve("play-store.json")
 
     if (!file.exists()) {
-      logger.log("""🔴 In order to work with the Play Store we need a Service account file at $file""")
+      logger.log("""🔴 In order to talk with the Play Store we need a Service account file at $file""")
       logger.log("Follow these instructions to create one: https://github.com/Triple-T/gradle-play-publisher#service-account")
       return null
     }
