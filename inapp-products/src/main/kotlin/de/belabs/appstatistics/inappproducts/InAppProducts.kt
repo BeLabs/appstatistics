@@ -13,9 +13,6 @@ import de.belabs.appstatistics.jsonPretty
 import kotlinx.serialization.builtins.ListSerializer
 import java.io.File
 
-// TODO(nik)
-var foo = mapOf<String, Map<String, StoreInAppProductListing>>()
-
 internal class InAppProducts : CoreCommand() {
   override suspend fun runOn(
     organization: String,
@@ -86,10 +83,6 @@ internal class InAppProducts : CoreCommand() {
 
         if (updatedInAppProducts != null) {
           writeStringsFile(app, appOutput, updatedInAppProducts)
-        }
-
-        if (app.name == "Rss Reader") { // TODO(nik)
-          foo = inAppProducts.associate { it.id to it.listings }
         }
 
         logger.decreaseIndent()
@@ -183,11 +176,9 @@ internal class InAppProducts : CoreCommand() {
       logger.log("""⚠️ Found no in app products""")
     }
 
-    writeFiles(appOutput, inAppProducts)
-
-    // if (hasInAppProducts) {
-    //   writeStringsFile(app, appOutput, inAppProducts)
-    // }
+    if (!app.androidSuspended) {
+      writeFiles(appOutput, inAppProducts)
+    }
 
     logger.log()
     return inAppProducts
@@ -242,11 +233,7 @@ internal class InAppProducts : CoreCommand() {
           }
         }
 
-        val test = foo[inAppProduct.id] // TODO(nik)
-
-        if (test != null && test != inAppProduct.listings) {
-          inAppProduct.copy(listings = test)
-        } else if (listings != inAppProduct.listings) {
+        if (listings != inAppProduct.listings) {
           inAppProduct.copy(listings = listings)
         } else {
           null
@@ -305,6 +292,7 @@ internal class InAppProducts : CoreCommand() {
 
       try {
         logger.log("""🍏️ Apple's turn""")
+        logger.increaseIndent()
 
         val inAppPurchases = client.getInAppPurchases(
           appAppleId = app.appleAppId,
@@ -312,41 +300,42 @@ internal class InAppProducts : CoreCommand() {
 
         inAppProducts
           .forEach { inAppProduct ->
-            val match = inAppPurchases.data.firstOrNull { inAppProduct.id in it.attributes.productId }
+            val appleErrors = inAppProduct.appleErrorsOrNull()
 
-            if (match != null) {
-              val currentLocalizations = client.getInAppPurchaseLocalizations(match.id).data.associate {
-                appStoreLocaleOrNull(it.attributes.locale) to StoreInAppProductListing(
-                  title = it.attributes.name,
-                  description = it.attributes.description,
-                )
-              }
-                .filterNotNullKeys()
+            if (appleErrors != null && !app.androidSuspended) {
+              logger.log("""⏩‍️ Detected changes for ${inAppProduct.id} but skipping since can't change it due to: $appleErrors""")
+            } else {
+              val match = inAppPurchases.data.firstOrNull { inAppProduct.id in it.attributes.productId }
 
-              val localizations = inAppProduct.listings
-                .mapKeys { appStoreLocaleOrNull(it.key) }
-                .filterNotNullKeys()
+              if (match != null) {
+                val currentLocalizations = client.getInAppPurchaseLocalizations(match.id).data.associate {
+                  appStoreLocaleOrNull(it.attributes.locale) to StoreInAppProductListing(
+                    title = it.attributes.name,
+                    description = it.attributes.description,
+                  )
+                }
+                  .filterNotNullKeys()
 
-              if (localizations != currentLocalizations) {
-                val appleErrors = inAppProduct.appleErrorsOrNull()
+                val localizations = inAppProduct.listings
+                  .mapKeys { appStoreLocaleOrNull(it.key) }
+                  .filterNotNullKeys()
 
-                if (appleErrors == null) {
+                if (localizations != currentLocalizations) {
                   val result = client.updateInAppPurchaseLocalizations(
                     iapId = match.id,
                     localizations = localizations,
                   )
                   logger.log("""🕵️‍️ Detected changes for ${inAppProduct.id} and $result""")
                 } else {
-                  logger.log("""🕵️‍️ Detected changes for ${inAppProduct.id} but can't change it due to: $appleErrors""")
+                  logger.log("""✅ All Apple localizations are up to date for ${inAppProduct.id}""")
                 }
               } else {
-                logger.log("""✅ All Apple localizations are up to date for ${inAppProduct.id}""")
+                logger.log("""⚠️ Found no matching apple in app purchase for ${inAppProduct.id}""")
               }
-            } else {
-              logger.log("""⚠️ Found no matching apple in app purchase for ${inAppProduct.id}""")
             }
           }
       } finally {
+        logger.decreaseIndent()
         client.close()
       }
     } else {
