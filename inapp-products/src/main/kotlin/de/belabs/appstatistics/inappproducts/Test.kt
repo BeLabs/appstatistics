@@ -132,7 +132,8 @@ data class VersionAttributes(
 class AppStoreConnectClient(
   private val config: AppStoreConnectConfig,
 ) {
-  private val client = HttpClient(OkHttp.create { }) {
+  private val engine = OkHttp.create()
+  private val client = HttpClient(engine) {
     install(ContentNegotiation) {
       json(
         Json {
@@ -300,7 +301,10 @@ class AppStoreConnectClient(
     }
   }
 
-  fun close() = client.close()
+  fun close() {
+    client.close()
+    engine.close()
+  }
 }
 
 @Suppress("UNCHECKED_CAST") fun <K, V> Map<K?, V>.filterNotNullKeys() = filterKeys { it != null } as Map<K, V>
