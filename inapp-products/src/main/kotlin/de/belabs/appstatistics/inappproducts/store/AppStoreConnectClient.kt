@@ -1,4 +1,4 @@
-package de.belabs.appstatistics.inappproducts
+package de.belabs.appstatistics.inappproducts.store
 
 import com.auth0.jwt.JWT
 import com.auth0.jwt.algorithms.Algorithm
@@ -6,7 +6,6 @@ import com.vanniktech.locale.Locale
 import com.vanniktech.locale.apple.app.store.AppleAppStoreLocale
 import com.vanniktech.locale.apple.app.store.appleAppStoreLocale
 import de.belabs.appstatistics.AppStoreConnectConfig
-import de.belabs.appstatistics.inappproducts.store.StoreInAppProductListing
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
@@ -34,104 +33,9 @@ import java.util.Base64
 import java.util.Date
 import kotlin.time.Duration.Companion.seconds
 
-@Serializable data class JsonApiData<T>(
-  val data: T,
-)
-
-@Serializable data class RelationshipData(
-  val type: String,
-  val id: String,
-)
-
-@Serializable data class Relationship(
-  val data: RelationshipData,
-)
-
-@Serializable data class CreateVersionRequest(
-  val type: String,
-  val relationships: VersionRelationships,
-)
-
-@Serializable data class VersionRelationships(
-  val inAppPurchase: Relationship,
-)
-
-@Serializable data class CreateLocalizationRequest(
-  val type: String,
-  val attributes: LocalizationAttributes,
-  val relationships: LocalizationRelationships,
-)
-
-@Serializable
-data class UpdateLocalizationRequest(
-  val type: String,
-  val id: String,
-  val attributes: UpdateLocalizationAttributes,
-)
-
-@Serializable data class LocalizationRelationships(
-  val version: Relationship,
-)
-
-@Serializable data class ResourceId(
-  val id: String,
-  val type: String,
-)
-
-@Serializable data class InAppPurchasesResponse(
-  val data: List<IapResource>,
-)
-
-@Serializable data class IapResource(
-  val id: String,
-  val attributes: IapAttributes,
-)
-
-@Serializable data class IapAttributes(
-  val productId: String,
-)
-
-@Serializable data class LocalizationsResponse(
-  val data: List<LocalizationResource>,
-)
-
-@Serializable data class LocalizationResource(
-  val id: String,
-  val attributes: LocalizationAttributes,
-)
-
-@Serializable data class LocalizationAttributes(
-  val locale: String,
-  val name: String,
-  val description: String,
-  val state: String? = null,
-)
-
-@Serializable data class UpdateLocalizationAttributes(
-  val name: String,
-  val description: String,
-)
-
-@Serializable
-data class VersionsResponse(
-  val data: List<VersionResource>,
-)
-
-@Serializable
-data class VersionResource(
-  val id: String,
-  val attributes: VersionAttributes,
-)
-
-@Serializable
-data class VersionAttributes(
-  val version: Int,
-  val state: String,
-)
-
-class AppStoreConnectClient(
+internal class AppStoreConnectClient(
   private val config: AppStoreConnectConfig,
-) {
+) : AppStoreConnect {
   private val engine = OkHttp.create()
   private val client = HttpClient(engine) {
     install(ContentNegotiation) {
@@ -172,21 +76,21 @@ class AppStoreConnectClient(
       .sign(algorithm)
   }
 
-  suspend fun getInAppPurchases(
+  override suspend fun getInAppPurchases(
     appAppleId: Long,
   ) = client.get("$baseUrl/v1/apps/$appAppleId/inAppPurchasesV2") {
     header(HttpHeaders.Authorization, "Bearer ${generateJwt()}")
     parameter("limit", 200)
   }.body<InAppPurchasesResponse>()
 
-  suspend fun getInAppPurchaseLocalizations(
+  override suspend fun getInAppPurchaseLocalizations(
     iapId: String,
   ) = client.get("$baseUrl/v2/inAppPurchases/$iapId/inAppPurchaseLocalizations") {
     header(HttpHeaders.Authorization, "Bearer ${generateJwt()}")
-    parameter("limit", 50)
+    parameter("limit", 200)
   }.body<LocalizationsResponse>()
 
-  suspend fun updateInAppPurchaseLocalizations(
+  override suspend fun updateInAppPurchaseLocalizations(
     iapId: String,
     localizations: Map<AppleAppStoreLocale, StoreInAppProductListing>,
   ): String {
@@ -301,7 +205,7 @@ class AppStoreConnectClient(
     }
   }
 
-  fun close() {
+  override fun close() {
     client.close()
     engine.close()
   }
@@ -309,4 +213,58 @@ class AppStoreConnectClient(
 
 @Suppress("UNCHECKED_CAST") fun <K, V> Map<K?, V>.filterNotNullKeys() = filterKeys { it != null } as Map<K, V>
 
-fun appStoreLocaleOrNull(value: String) = Locale.fromOrNull(value)?.appleAppStoreLocale()
+fun appStoreLocaleOrNull(value: String) = AppleAppStoreLocale.entries.firstOrNull { it.toString() == value }
+  ?: Locale.fromOrNull(value)?.appleAppStoreLocale()
+
+@Serializable private data class JsonApiData<T>(
+  val data: T,
+)
+
+@Serializable private data class CreateVersionRequest(
+  val type: String,
+  val relationships: VersionRelationships,
+)
+
+@Serializable private data class VersionRelationships(
+  val inAppPurchase: Relationship,
+)
+
+@Serializable private data class CreateLocalizationRequest(
+  val type: String,
+  val attributes: LocalizationAttributes,
+  val relationships: LocalizationRelationships,
+)
+
+@Serializable private data class UpdateLocalizationRequest(
+  val type: String,
+  val id: String,
+  val attributes: UpdateLocalizationAttributes,
+)
+
+@Serializable private data class LocalizationRelationships(
+  val version: Relationship,
+)
+
+@Serializable private data class ResourceId(
+  val id: String,
+  val type: String,
+)
+
+@Serializable private data class UpdateLocalizationAttributes(
+  val name: String,
+  val description: String,
+)
+
+@Serializable private data class VersionsResponse(
+  val data: List<VersionResource>,
+)
+
+@Serializable private data class VersionResource(
+  val id: String,
+  val attributes: VersionAttributes,
+)
+
+@Serializable private data class VersionAttributes(
+  val version: Int,
+  val state: String,
+)

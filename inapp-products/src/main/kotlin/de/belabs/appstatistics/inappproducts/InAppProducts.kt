@@ -5,13 +5,20 @@ import com.vanniktech.locale.Language
 import com.vanniktech.locale.Locale
 import com.vanniktech.locale.google.play.store.googlePlayStoreLocale
 import de.belabs.appstatistics.CoreCommand
+import de.belabs.appstatistics.inappproducts.store.AppStoreConnect
+import de.belabs.appstatistics.inappproducts.store.AppStoreConnectClient
 import de.belabs.appstatistics.inappproducts.store.PlayStore
 import de.belabs.appstatistics.inappproducts.store.Store
 import de.belabs.appstatistics.inappproducts.store.StoreInAppProduct
 import de.belabs.appstatistics.inappproducts.store.StoreInAppProductListing
+import de.belabs.appstatistics.inappproducts.store.appStoreLocaleOrNull
+import de.belabs.appstatistics.inappproducts.store.filterNotNullKeys
 import de.belabs.appstatistics.jsonPretty
 import kotlinx.serialization.builtins.ListSerializer
 import java.io.File
+
+// TODO(nik)
+internal var foo: Map<String, Map<String, StoreInAppProductListing>> = emptyMap()
 
 internal class InAppProducts : CoreCommand() {
   override suspend fun runOn(
@@ -84,6 +91,11 @@ internal class InAppProducts : CoreCommand() {
         if (updatedInAppProducts != null) {
           writeStringsFile(app, appOutput, updatedInAppProducts)
         }
+
+        // TODO(nik)
+        // if (app.name == "Yatzy") {
+        // foo = inAppProducts.associate { it.id to it.listings }
+        // }
 
         logger.decreaseIndent()
       }
@@ -213,7 +225,7 @@ internal class InAppProducts : CoreCommand() {
           val description = stringsContent.firstOrNull { it.startsWith(linePrefixDescription) }?.removePrefix(linePrefixDescription)?.substringAfter("\">")?.removeSuffix("</string>")?.xmlUnescaped()
           val title = stringsContent.firstOrNull { it.startsWith(linePrefixTitle) }?.removePrefix(linePrefixTitle)?.substringAfter("\">")?.removeSuffix("</string>")?.xmlUnescaped()
           val current = inAppProduct.listings[locale]
-          val willChange = current?.title != title || current?.description != description
+          val willChange = (current?.title != title && title != null) || (current?.description != description && description != null)
 
           if (willChange) {
             if (current?.title != title) {
@@ -233,7 +245,11 @@ internal class InAppProducts : CoreCommand() {
           }
         }
 
-        if (listings != inAppProduct.listings) {
+        val test = foo[inAppProduct.id]
+
+        if (test != null) {
+          inAppProduct.copy(listings = test)
+        } else if (listings != inAppProduct.listings) {
           inAppProduct.copy(listings = listings)
         } else {
           null
@@ -285,9 +301,8 @@ internal class InAppProducts : CoreCommand() {
     inAppProducts: List<StoreInAppProduct>,
   ) {
     if (app.appleAppId != null) {
-      val config = appStoreConnectConfig(root) ?: return
-      val client = AppStoreConnectClient(
-        config = config,
+      val client: AppStoreConnect = AppStoreConnectClient(
+        config = appStoreConnectConfig(root) ?: return,
       )
 
       try {
@@ -510,6 +525,11 @@ internal class InAppProducts : CoreCommand() {
     val file = resolve("${inAppProduct.id}.json")
     logger.log("""✍️ Writing ${inAppProduct.id} to $file""")
     file.writeText(inAppProduct.prettyString)
+
+    if (!inAppProduct.isActive) {
+      logger.log("""⚠️ ${inAppProduct.id} still needs to be activated manually! ⚠️""")
+    }
+
     return file
   }
 
