@@ -16,6 +16,7 @@ data class StoreInAppProduct(
   val id: String,
   val prettyString: String,
   val listings: Map<String, StoreInAppProductListing>,
+  val isActive: Boolean,
 ) {
   fun appleErrorsOrNull(): String? {
     val default = listings.getValue("en-US")

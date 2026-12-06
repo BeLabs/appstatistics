@@ -123,4 +123,5 @@ private fun OneTimeProduct.converted() = StoreInAppProduct(
       it.description,
     )
   },
+  isActive = purchaseOptions.all { it.state == "ACTIVE" },
 )
