@@ -4,7 +4,7 @@ import de.belabs.appstatistics.inappproducts.App
 import de.belabs.appstatistics.takeIfNotBlank
 import java.io.File
 
-data class StoreInAppProductListing(
+internal data class StoreInAppProductListing(
   val title: String,
   val description: String,
 )
@@ -12,10 +12,12 @@ data class StoreInAppProductListing(
 private const val APPLE_MAX_TITLE_LENGTH = 30
 private const val APPLE_MAX_DESCRIPTION_LENGTH = 55
 
-data class StoreInAppProduct(
+internal typealias Listings = Map<String, StoreInAppProductListing>
+
+internal data class StoreInAppProduct(
   val id: String,
   val prettyString: String,
-  val listings: Map<String, StoreInAppProductListing>,
+  val listings: Listings,
   val isActive: Boolean,
 ) {
   fun appleErrorsOrNull(): String? {

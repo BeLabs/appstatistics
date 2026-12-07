@@ -7,6 +7,7 @@ import com.vanniktech.locale.google.play.store.googlePlayStoreLocale
 import de.belabs.appstatistics.CoreCommand
 import de.belabs.appstatistics.inappproducts.store.AppStoreConnect
 import de.belabs.appstatistics.inappproducts.store.AppStoreConnectClient
+import de.belabs.appstatistics.inappproducts.store.Listings
 import de.belabs.appstatistics.inappproducts.store.PlayStore
 import de.belabs.appstatistics.inappproducts.store.Store
 import de.belabs.appstatistics.inappproducts.store.StoreInAppProduct
@@ -17,10 +18,9 @@ import de.belabs.appstatistics.jsonPretty
 import kotlinx.serialization.builtins.ListSerializer
 import java.io.File
 
-// TODO(nik)
-internal var foo: Map<String, Map<String, StoreInAppProductListing>> = emptyMap()
-
 internal class InAppProducts : CoreCommand() {
+  private val inAppProductListingsOverwrites: MutableMap<String, Listings> = mutableMapOf()
+
   override suspend fun runOn(
     organization: String,
     root: File,
@@ -79,23 +79,24 @@ internal class InAppProducts : CoreCommand() {
             .toList(),
         )
 
-        val inAppProducts = query(store, app, appOutput)
-        val updatedInAppProducts = updateInAppProductsFromApp(store, app, appOutput, inAppProducts)
+        val queriedInAppProducts = query(store, app, appOutput)
+        val updatedInAppProducts = updateInAppProductsFromApp(store, app, appOutput, queriedInAppProducts)
+
+        val inAppProducts = updatedInAppProducts ?: queriedInAppProducts
 
         maybeUpdateApple(
           root = root,
           app = app,
-          inAppProducts = updatedInAppProducts ?: inAppProducts,
+          inAppProducts = inAppProducts,
         )
 
         if (updatedInAppProducts != null) {
           writeStringsFile(app, appOutput, updatedInAppProducts)
         }
 
-        // TODO(nik)
-        // if (app.name == "Yatzy") {
-        // foo = inAppProducts.associate { it.id to it.listings }
-        // }
+        inAppProducts.forEach { inAppProduct ->
+          inAppProductListingsOverwrites.putIfAbsent(inAppProduct.id, inAppProduct.listings)
+        }
 
         logger.decreaseIndent()
       }
@@ -214,45 +215,45 @@ internal class InAppProducts : CoreCommand() {
       val valuesDirectories = androidResourceDirectory.valuesDirectories()
 
       val modifiedInAppProducts = inAppProducts.mapNotNull { inAppProduct ->
-        val listings = inAppProduct.listings.toMutableMap()
+        val overwrite = inAppProductListingsOverwrites[inAppProduct.id]
 
-        valuesDirectories.map { valuesDirectory ->
-          val locale = valuesDirectory.googlePlayStoreLocale().toString()
-          val stringsFile = valuesDirectory.resolve(app.androidResourceStringsFileName)
-          val stringsContent = stringsFile.readLines()
-          val linePrefixDescription = "${app.indentation}<string name=\"${resourceDescription(app, inAppProduct)}"
-          val linePrefixTitle = "${app.indentation}<string name=\"${resourceTitle(app, inAppProduct)}"
-          val description = stringsContent.firstOrNull { it.startsWith(linePrefixDescription) }?.removePrefix(linePrefixDescription)?.substringAfter("\">")?.removeSuffix("</string>")?.xmlUnescaped()
-          val title = stringsContent.firstOrNull { it.startsWith(linePrefixTitle) }?.removePrefix(linePrefixTitle)?.substringAfter("\">")?.removeSuffix("</string>")?.xmlUnescaped()
-          val current = inAppProduct.listings[locale]
-          val willChange = (current?.title != title && title != null) || (current?.description != description && description != null)
-
-          if (willChange) {
-            if (current?.title != title) {
-              logger.log("""[${inAppProduct.id}#$locale] Changed title from "${current?.title}" to "$title"""")
-            }
-
-            if (current?.description != description) {
-              logger.log("""[${inAppProduct.id}#$locale] Changed description from "${current?.description}" to "$description"""")
-            }
-
-            listings += locale to StoreInAppProductListing(
-              title = title.orEmpty(),
-              description = description.orEmpty(),
-            )
-          } else {
-            null
-          }
-        }
-
-        val test = foo[inAppProduct.id]
-
-        if (test != null) {
-          inAppProduct.copy(listings = test)
-        } else if (listings != inAppProduct.listings) {
-          inAppProduct.copy(listings = listings)
+        if (overwrite != null && overwrite != inAppProduct.listings) {
+          logger.log("""[${inAppProduct.id}] Found an overwrite which is different therefore changing the entire listing"""")
+          inAppProduct.copy(listings = overwrite)
         } else {
-          null
+          val listings = inAppProduct.listings.toMutableMap()
+
+          valuesDirectories.forEach { valuesDirectory ->
+            val locale = valuesDirectory.googlePlayStoreLocale().toString()
+            val stringsFile = valuesDirectory.resolve(app.androidResourceStringsFileName)
+            val stringsContent = stringsFile.readLines()
+            val linePrefixDescription = "${app.indentation}<string name=\"${resourceDescription(app, inAppProduct)}"
+            val linePrefixTitle = "${app.indentation}<string name=\"${resourceTitle(app, inAppProduct)}"
+            val description = stringsContent.firstOrNull { it.startsWith(linePrefixDescription) }?.removePrefix(linePrefixDescription)?.substringAfter("\">")?.removeSuffix("</string>")?.xmlUnescaped()
+            val title = stringsContent.firstOrNull { it.startsWith(linePrefixTitle) }?.removePrefix(linePrefixTitle)?.substringAfter("\">")?.removeSuffix("</string>")?.xmlUnescaped()
+            val current = inAppProduct.listings[locale]
+            val willChange = (current?.title != title && title != null) || (current?.description != description && description != null)
+
+            if (willChange) {
+              if (current?.title != title) {
+                logger.log("""[${inAppProduct.id}#$locale] Changed title from "${current?.title}" to "$title"""")
+              }
+
+              if (current?.description != description) {
+                logger.log("""[${inAppProduct.id}#$locale] Changed description from "${current?.description}" to "$description"""")
+              }
+
+              listings += locale to StoreInAppProductListing(
+                title = title.orEmpty(),
+                description = description.orEmpty(),
+              )
+            }
+          }
+
+          when {
+            listings != inAppProduct.listings -> inAppProduct.copy(listings = listings)
+            else -> null
+          }
         }
       }
 
@@ -317,19 +318,20 @@ internal class InAppProducts : CoreCommand() {
           .forEach { inAppProduct ->
             val appleErrors = inAppProduct.appleErrorsOrNull()
 
-            if (appleErrors != null && !app.androidSuspended) {
+            if (appleErrors != null) {
               logger.log("""⏩‍️ Detected changes for ${inAppProduct.id} but skipping since can't change it due to: $appleErrors""")
             } else {
               val match = inAppPurchases.data.firstOrNull { inAppProduct.id in it.attributes.productId }
 
               if (match != null) {
                 val currentLocalizations = client.getInAppPurchaseLocalizations(match.id).data.associate {
-                  appStoreLocaleOrNull(it.attributes.locale) to StoreInAppProductListing(
+                  val locale = it.attributes.locale
+                  val appStoreLocale = appStoreLocaleOrNull(locale) ?: error("Can't map $locale from AppStore to AppleAppStoreLocale")
+                  appStoreLocale to StoreInAppProductListing(
                     title = it.attributes.name,
                     description = it.attributes.description,
                   )
                 }
-                  .filterNotNullKeys()
 
                 val localizations = inAppProduct.listings
                   .mapKeys { appStoreLocaleOrNull(it.key) }
@@ -442,7 +444,7 @@ internal class InAppProducts : CoreCommand() {
     file.isDirectory && file.name.startsWith("values") && !Regex("sw[\\d]+dp").containsMatchIn(file.name) && !file.name.startsWith("values-night") && !file.name.startsWith("values-land")
   }.orEmpty()
 
-  private fun File.googlePlayStoreLocale() = Locale.fromAndroidValuesDirectoryName(name).googlePlayStoreLocale()!!
+  private fun File.googlePlayStoreLocale() = Locale.fromAndroidValuesDirectoryName(name).googlePlayStoreLocale() ?: error("Can't get Google Play Store locale from $name")
 
   private fun writeAndroidResourcesStringsFile(
     localeInAppProducts: List<LocalisedInAppProduct>,
