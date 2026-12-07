@@ -9,6 +9,7 @@ import de.belabs.appstatistics.AppStoreConnectConfig
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.HttpRequestRetry
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.get
@@ -31,6 +32,7 @@ import java.security.interfaces.ECPrivateKey
 import java.security.spec.PKCS8EncodedKeySpec
 import java.util.Base64
 import java.util.Date
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 internal class AppStoreConnectClient(
@@ -45,6 +47,16 @@ internal class AppStoreConnectClient(
           prettyPrint = false
         },
       )
+    }
+
+    install(HttpRequestRetry) {
+      retryOnExceptionIf(maxRetries = 3) { _, throwable ->
+        throwable is io.ktor.client.plugins.HttpRequestTimeoutException ||
+          throwable is io.ktor.client.network.sockets.ConnectTimeoutException ||
+          throwable is io.ktor.client.network.sockets.SocketTimeoutException ||
+          throwable.cause is java.net.SocketTimeoutException
+      }
+      exponentialDelay()
     }
 
     install(HttpTimeout) {
@@ -185,7 +197,7 @@ internal class AppStoreConnectClient(
           }
 
           if (!response.status.isSuccess()) {
-            error("$iapId $locale failed -> ${response.bodyAsText()}")
+            error("$iapId $locale (${versionLocalizations.data.joinToString { it.attributes.locale }}) failed -> ${response.bodyAsText()}")
           }
 
           true
