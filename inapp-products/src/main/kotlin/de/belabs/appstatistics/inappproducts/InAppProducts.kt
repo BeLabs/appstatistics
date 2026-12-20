@@ -8,6 +8,7 @@ import de.belabs.appstatistics.CoreCommand
 import de.belabs.appstatistics.diff
 import de.belabs.appstatistics.inappproducts.store.AppStoreConnect
 import de.belabs.appstatistics.inappproducts.store.AppStoreConnectClient
+import de.belabs.appstatistics.inappproducts.store.AppleState
 import de.belabs.appstatistics.inappproducts.store.Listings
 import de.belabs.appstatistics.inappproducts.store.PlayStore
 import de.belabs.appstatistics.inappproducts.store.Store
@@ -220,12 +221,24 @@ internal class InAppProducts : CoreCommand() {
 
         if (merged != inAppProduct.listings) {
           logger.log("""[${inAppProduct.id}] Found an overwrite which is different therefore updating the entire listing"""")
-          logger.increaseIndent()
           val diff = inAppProduct.listings.diff(merged)
-          logger.log("Added: ${diff.added}")
-          logger.log("Removed: ${diff.removed}")
-          logger.log("Modified: ${diff.modified}")
+
+          logger.increaseIndent()
+
+          if (diff.added.isNotEmpty()) {
+            logger.log("Added: ${diff.added}")
+          }
+
+          if (diff.removed.isNotEmpty()) {
+            logger.log("Removed: ${diff.removed}")
+          }
+
+          if (diff.modified.isNotEmpty()) {
+            logger.log("Modified: ${diff.modified}")
+          }
+
           logger.decreaseIndent()
+
           inAppProduct.copy(listings = merged)
         } else {
           val listings = inAppProduct.listings.toMutableMap()
@@ -350,6 +363,10 @@ internal class InAppProducts : CoreCommand() {
                     localizations = localizations,
                   )
                   logger.log("""$emoji Detected changes for ${inAppProduct.id} and $result""")
+                } else if (match.attributes.state in setOf(AppleState.PREPARE_FOR_SUBMISSION, AppleState.READY_TO_SUBMIT)) {
+                  logger.log("""🫠 You still need to submit ${inAppProduct.id}""")
+                } else if (match.attributes.state == AppleState.MISSING_METADATA) {
+                  logger.log("""⚠️ Missing meta data ${inAppProduct.id}""")
                 } else {
                   logger.log("""✅ All Apple localizations are up to date for ${inAppProduct.id}""")
                 }

@@ -2,11 +2,12 @@ package de.belabs.appstatistics.storereviews
 
 import com.vanniktech.locale.Language
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import org.junit.Test
 import kotlin.test.assertEquals
 
 class ReviewFormatterTest {
-  private val timeZone = TimeZone.of("Europe/Berlin")
+  private val timeZone = TimeZoneContext.System.get("Europe/Berlin")
 
   @Test fun text1StarNoVersion() {
     val reviewFormatter = ReviewFormatter(Language.GERMAN, timeZone)

@@ -22,7 +22,7 @@ fun <K, V> Map<K, V>.diff(newMap: Map<K, V>): MapDiff<K, V> {
   )
 }
 
-data class MapDiff<K, V> internal constructor(
+@ConsistentCopyVisibility data class MapDiff<K, V> internal constructor(
   val added: Map<K, V>,
   val removed: Map<K, V>,
   val modified: Map<K, Pair<V, V>>,

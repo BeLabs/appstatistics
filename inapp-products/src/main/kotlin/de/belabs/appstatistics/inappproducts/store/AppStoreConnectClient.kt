@@ -115,7 +115,7 @@ internal class AppStoreConnectClient(
       .maxByOrNull { it.attributes.version }
 
     val versionId = when (val state = highestVersion?.attributes?.state) {
-      null, "APPROVED" -> {
+      null, AppleState.APPROVED -> {
         val request = CreateVersionRequest(
           type = "inAppPurchaseVersions",
           relationships = VersionRelationships(
@@ -131,9 +131,10 @@ internal class AppStoreConnectClient(
 
         versionResponse.data.id
       }
-      "PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW" -> highestVersion.id
-      "WAITING_FOR_REVIEW", "IN_REVIEW" -> return """⏳""" to "${state.lowercase().replace("_", " ")} ${highestVersion.id} to complete"
-      else -> error("Unknown version state: $state")
+      AppleState.PREPARE_FOR_SUBMISSION, AppleState.READY_FOR_REVIEW -> highestVersion.id
+      AppleState.WAITING_FOR_REVIEW, AppleState.IN_REVIEW -> return """⏳""" to "${state.name.lowercase().replace("_", " ")} ${highestVersion.id} to complete"
+      AppleState.MISSING_METADATA -> return """⚠️""" to "missing meta data"
+      AppleState.READY_TO_SUBMIT -> return """⚠️""" to "missing meta data"
     }
 
     // 2. Get the localizations for the current version.
@@ -277,5 +278,5 @@ fun appStoreLocaleOrNull(value: String) = AppleAppStoreLocale.entries.firstOrNul
 
 @Serializable private data class VersionAttributes(
   val version: Int,
-  val state: String,
+  val state: AppleState,
 )

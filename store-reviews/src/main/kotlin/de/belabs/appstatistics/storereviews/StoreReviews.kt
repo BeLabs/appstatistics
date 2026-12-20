@@ -13,21 +13,23 @@ import de.belabs.appstatistics.storereviews.store.Store
 import de.belabs.notifier.slack.SlackNotifier
 import de.belabs.notifier.telegrambot.TelegramBotNotifier
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.serialization.builtins.ListSerializer
 import java.io.File
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 
 internal class StoreReviews : CoreCommand() {
+  private val clock = Clock.System
+  private val timeZoneContext: TimeZoneContext = TimeZoneContext.System
+
   private val locale: Language by option(help = "Language")
     .convert { Language.from(it) }
     .default(Language.fromLocale(Locales.currentLocaleString()))
 
   private val timeZone: TimeZone by option(help = "Time zone")
-    .convert { TimeZone.of(it) }
-    .default(TimeZone.currentSystemDefault())
-
-  private val clock = Clock.System
+    .convert { timeZoneContext.get(it) }
+    .default(timeZoneContext.currentTimeZone())
 
   override suspend fun runOn(organization: String, root: File) {
     val directory = root.resolve("store-reviews/")

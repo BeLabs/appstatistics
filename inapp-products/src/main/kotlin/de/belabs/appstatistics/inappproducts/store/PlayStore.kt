@@ -1,6 +1,6 @@
 package de.belabs.appstatistics.inappproducts.store
 
-import com.google.api.client.googleapis.javanet.GoogleNetHttpTransport
+import com.google.api.client.http.javanet.NetHttpTransport
 import com.google.api.client.json.gson.GsonFactory
 import com.google.api.services.androidpublisher.AndroidPublisher
 import com.google.api.services.androidpublisher.AndroidPublisherScopes
@@ -17,7 +17,7 @@ internal class PlayStore(
   private val credentials = GoogleCredentials.fromStream(credentialsFile.inputStream())
     .createScoped(listOf(AndroidPublisherScopes.ANDROIDPUBLISHER))
 
-  private val androidPublisher = AndroidPublisher.Builder(GoogleNetHttpTransport.newTrustedTransport(), GsonFactory.getDefaultInstance(), HttpCredentialsAdapter(credentials))
+  private val androidPublisher = AndroidPublisher.Builder(NetHttpTransport(), GsonFactory.getDefaultInstance(), HttpCredentialsAdapter(credentials))
     .setApplicationName("inapp-products")
     .build()
 
@@ -27,7 +27,7 @@ internal class PlayStore(
     val oneTimeProducts = mutableListOf<OneTimeProduct>()
     var pageToken: String? = null
 
-    runCatching {
+    val _ = runCatching {
       do {
         val response = androidPublisher.monetization()
           .onetimeproducts()

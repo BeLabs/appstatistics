@@ -34,6 +34,7 @@ internal interface AppStoreConnect {
 
 @Serializable internal data class IapAttributes(
   val productId: String,
+  val state: AppleState? = null,
 )
 
 @Serializable internal data class LocalizationsResponse(
@@ -49,5 +50,15 @@ internal interface AppStoreConnect {
   val locale: String,
   val name: String,
   val description: String,
-  val state: String? = null,
+  val state: AppleState? = null,
 )
+
+enum class AppleState {
+  APPROVED,
+  PREPARE_FOR_SUBMISSION,
+  MISSING_METADATA,
+  READY_TO_SUBMIT,
+  READY_FOR_REVIEW,
+  WAITING_FOR_REVIEW,
+  IN_REVIEW,
+}
