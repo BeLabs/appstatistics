@@ -5,6 +5,7 @@ import com.vanniktech.locale.Language
 import com.vanniktech.locale.Locale
 import com.vanniktech.locale.google.play.store.googlePlayStoreLocale
 import de.belabs.appstatistics.CoreCommand
+import de.belabs.appstatistics.diff
 import de.belabs.appstatistics.inappproducts.store.AppStoreConnect
 import de.belabs.appstatistics.inappproducts.store.AppStoreConnectClient
 import de.belabs.appstatistics.inappproducts.store.Listings
@@ -215,11 +216,17 @@ internal class InAppProducts : CoreCommand() {
       val valuesDirectories = androidResourceDirectory.valuesDirectories()
 
       val modifiedInAppProducts = inAppProducts.mapNotNull { inAppProduct ->
-        val overwrite = inAppProductListingsOverwrites[inAppProduct.id]
+        val merged = inAppProduct.listings + inAppProductListingsOverwrites[inAppProduct.id].orEmpty()
 
-        if (overwrite != null && overwrite != inAppProduct.listings) {
-          logger.log("""[${inAppProduct.id}] Found an overwrite which is different therefore changing the entire listing"""")
-          inAppProduct.copy(listings = overwrite)
+        if (merged != inAppProduct.listings) {
+          logger.log("""[${inAppProduct.id}] Found an overwrite which is different therefore updating the entire listing"""")
+          logger.increaseIndent()
+          val diff = inAppProduct.listings.diff(merged)
+          logger.log("Added: ${diff.added}")
+          logger.log("Removed: ${diff.removed}")
+          logger.log("Modified: ${diff.modified}")
+          logger.decreaseIndent()
+          inAppProduct.copy(listings = merged)
         } else {
           val listings = inAppProduct.listings.toMutableMap()
 

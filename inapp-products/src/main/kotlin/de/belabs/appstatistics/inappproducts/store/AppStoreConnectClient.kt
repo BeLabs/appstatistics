@@ -49,13 +49,13 @@ internal class AppStoreConnectClient(
     }
 
     install(HttpRequestRetry) {
-      retryOnExceptionIf(maxRetries = 3) { _, throwable ->
+      exponentialDelay()
+      retryOnExceptionIf(maxRetries = 7) { _, throwable ->
         throwable is io.ktor.client.plugins.HttpRequestTimeoutException ||
           throwable is io.ktor.client.network.sockets.ConnectTimeoutException ||
           throwable is io.ktor.client.network.sockets.SocketTimeoutException ||
           throwable.cause is java.net.SocketTimeoutException
       }
-      exponentialDelay()
     }
 
     install(HttpTimeout) {
