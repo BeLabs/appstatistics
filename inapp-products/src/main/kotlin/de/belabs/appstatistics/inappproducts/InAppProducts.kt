@@ -338,11 +338,11 @@ internal class InAppProducts : CoreCommand() {
                   .filterNotNullKeys()
 
                 if (localizations != currentLocalizations) {
-                  val result = client.updateInAppPurchaseLocalizations(
+                  val (emoji, result) = client.updateInAppPurchaseLocalizations(
                     iapId = match.id,
                     localizations = localizations,
                   )
-                  logger.log("""🕵️‍️ Detected changes for ${inAppProduct.id} and $result""")
+                  logger.log("""$emoji Detected changes for ${inAppProduct.id} and $result""")
                 } else {
                   logger.log("""✅ All Apple localizations are up to date for ${inAppProduct.id}""")
                 }

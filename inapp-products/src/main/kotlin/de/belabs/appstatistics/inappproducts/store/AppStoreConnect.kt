@@ -9,7 +9,7 @@ internal interface AppStoreConnect {
   suspend fun updateInAppPurchaseLocalizations(
     iapId: String,
     localizations: Map<AppleAppStoreLocale, StoreInAppProductListing>,
-  ): String
+  ): Pair<String, String>
 
   fun close()
 }

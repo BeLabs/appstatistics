@@ -32,7 +32,6 @@ import java.security.interfaces.ECPrivateKey
 import java.security.spec.PKCS8EncodedKeySpec
 import java.util.Base64
 import java.util.Date
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 internal class AppStoreConnectClient(
@@ -105,7 +104,7 @@ internal class AppStoreConnectClient(
   override suspend fun updateInAppPurchaseLocalizations(
     iapId: String,
     localizations: Map<AppleAppStoreLocale, StoreInAppProductListing>,
-  ): String {
+  ): Pair<String, String> {
     val token = generateJwt()
 
     // 1. Let's figure out which version we can use!
@@ -133,7 +132,7 @@ internal class AppStoreConnectClient(
         versionResponse.data.id
       }
       "PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW" -> highestVersion.id
-      "WAITING_FOR_REVIEW", "IN_REVIEW" -> return highestVersion.id // We can't do anything yet! We must wait until Apple completes it.
+      "WAITING_FOR_REVIEW", "IN_REVIEW" -> return """⏳""" to "${state.lowercase().replace("_", " ")} ${highestVersion.id} to complete"
       else -> error("Unknown version state: $state")
     }
 
@@ -211,7 +210,7 @@ internal class AppStoreConnectClient(
     val successful = results.filter { it }
     val success = successful.size == localizations.size
 
-    return when (success) {
+    return """🕵️‍️""" to when (success) {
       true -> "submitted as $versionId"
       false -> "partially submitted (${successful.size} / ${localizations.size}), please re-run"
     }
