@@ -10,7 +10,7 @@ androidpublisher = { module = "com.google.apis:google-api-services-androidpublis
 auth0 = "com.auth0:java-jwt:4.6.2"
 clikt = { module = "com.github.ajalt:clikt", version = "2.8.0" }
 kotlin-test-junit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
-kotlinx-datetime = "org.jetbrains.kotlinx:kotlinx-datetime:0.9.0"
+kotlinx-datetime = "org.jetbrains.kotlinx:kotlinx-datetime:0.9.1-0.6.x-compat"
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version = "1.13.0" }
 ktor-client-content-negotiation = { module = "io.ktor:ktor-client-content-negotiation", version.ref = "ktor" }
 ktor-client-core-jvm = { module = "io.ktor:ktor-client-core-jvm", version.ref = "ktor" }
